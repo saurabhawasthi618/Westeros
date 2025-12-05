@@ -1,0 +1,706 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard - AI Evaluation System{% endblock %}
+
+{% block content %}
+<section style="padding: 3rem 0;">
+    <div class="container">
+        <!-- Admin Header -->
+        <div class="card" style="margin-bottom: 2rem;">
+            <div
+                style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h1 class="card-title" style="font-size: 2.5rem; margin-bottom: 0.5rem;">
+                        👨‍💼 Admin Dashboard
+                    </h1>
+                    <p style="color: var(--text-secondary);">
+                        Manage users, view evaluations, and monitor system performance
+                    </p>
+                </div>
+                <a href="{{ url_for('logout') }}" class="btn btn-outline">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </a>
+            </div>
+        </div>
+
+        <!-- Stats Overview -->
+        <div class="grid grid-3" style="margin-bottom: 3rem;">
+            <div class="stat-card">
+                <div class="stat-icon">👥</div>
+                <div class="stat-value">{{ users|length }}</div>
+                <div class="stat-label">Total Users</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon">📝</div>
+                <div class="stat-value">
+                    {% set total_evals = namespace(count=0) %}
+                    {% for user, evals in history.items() %}
+                    {% set total_evals.count = total_evals.count + evals|length %}
+                    {% endfor %}
+                    {{ total_evals.count }}
+                </div>
+                <div class="stat-label">Total Evaluations</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon">💬</div>
+                <div class="stat-value">{{ feedback|length }}</div>
+                <div class="stat-label">Feedback Entries</div>
+            </div>
+        </div>
+
+        <!-- Role Management -->
+        <div class="card" style="margin-bottom: 2rem;">
+            <div class="card-header">
+                <h2 class="card-title">💼 Job Roles Management</h2>
+                <p class="card-subtitle">Add, edit, or remove job roles available for evaluations</p>
+            </div>
+
+            <div style="margin-bottom: 1.5rem;">
+                <h3 style="margin-bottom: 1rem;">Add New Role</h3>
+                <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                    <input type="text" id="newRoleName" placeholder="Role name (e.g., Senior Developer)" 
+                           style="flex: 1; min-width: 250px; padding: 0.75rem; border: 1px solid var(--glass-border); border-radius: 6px; background: var(--bg-input); color: var(--text-primary);">
+                    <button class="btn btn-primary" onclick="showAddRoleModal()" style="padding: 0.75rem 1.5rem;">
+                        <i class="fas fa-plus"></i> Add Role
+                    </button>
+                </div>
+            </div>
+
+            <div>
+                <h3 style="margin-bottom: 1rem;">Current Roles ({{ roles|length }})</h3>
+                <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem;">
+                    {% for role_name, role_info in roles.items() %}
+                    {% set skills = role_info.skills if role_info.skills is defined else role_info %}
+                    {% set default_attempts = role_info.default_attempts if role_info.default_attempts is defined else 3 %}
+                    <div style="border: 1px solid var(--glass-border); border-radius: 8px; padding: 1rem; background: var(--bg-card-hover);">
+                        <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 0.75rem;">
+                            <div>
+                                <h4 style="margin: 0 0 0.25rem 0;">{{ role_name }}</h4>
+                                <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.5rem;">
+                                    📊 Default Attempts: <strong>{{ default_attempts }}</strong>
+                                </div>
+                            </div>
+                            <div style="display: flex; gap: 0.5rem;">
+                                <button class="btn btn-outline" style="padding: 0.4rem 0.6rem; font-size: 0.8rem;" 
+                                        onclick="showEditRoleModal('{{ role_name }}', {{ skills|tojson }}, {{ default_attempts }})">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button class="btn btn-outline" style="padding: 0.4rem 0.6rem; font-size: 0.8rem; color: #ff6b6b;"
+                                        onclick="deleteRole('{{ role_name }}')">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div style="font-size: 0.85rem; color: var(--text-secondary);">
+                            <strong>Skills:</strong> {{ skills|length }} items
+                            <div style="margin-top: 0.5rem; max-height: 80px; overflow-y: auto; font-size: 0.8rem;">
+                                {% for skill in skills %}
+                                <div style="padding: 0.25rem 0; color: var(--text-secondary);">• {{ skill }}</div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        <div class="card" style="margin-bottom: 2rem;">
+            <div class="card-header">
+                <h2 class="card-title">👥 Registered Users</h2>
+                <p class="card-subtitle">Manage user accounts and permissions</p>
+            </div>
+
+            <div style="overflow-x: auto;">
+                <table style="width: 100%; border-collapse: collapse;">
+                    <thead>
+                        <tr style="border-bottom: 2px solid var(--glass-border);">
+                            <th
+                                style="padding: 1rem; text-align: left; color: var(--text-secondary); font-weight: 600;">
+                                Username</th>
+                            <th
+                                style="padding: 1rem; text-align: left; color: var(--text-secondary); font-weight: 600;">
+                                Email</th>
+                            <th
+                                style="padding: 1rem; text-align: left; color: var(--text-secondary); font-weight: 600;">
+                                Created At</th>
+                            <th
+                                style="padding: 1rem; text-align: left; color: var(--text-secondary); font-weight: 600;">
+                                Evaluations</th>
+                            <th
+                                style="padding: 1rem; text-align: center; color: var(--text-secondary); font-weight: 600;">
+                                Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for username, user_data in users.items() %}
+                        <tr style="border-bottom: 1px solid var(--glass-border); transition: var(--transition-fast);"
+                            onmouseover="this.style.background='var(--bg-card-hover)'"
+                            onmouseout="this.style.background='transparent'">
+                            <td style="padding: 1rem;"><strong>{{ username }}</strong></td>
+                            <td style="padding: 1rem;">{{ user_data.email if user_data.email else 'N/A' }}</td>
+                            <td style="padding: 1rem;">
+                                {{ user_data.created_at.split('T')[0] if user_data.created_at and 'T' in
+                                user_data.created_at else 'N/A' }}
+                            </td>
+                            <td style="padding: 1rem;">
+                                <span class="badge badge-success">
+                                    {{ history[username]|length if username in history else 0 }}
+                                </span>
+                            </td>
+                            <td style="padding: 1rem; text-align: center;">
+                                <div style="display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap;">
+                                    <button class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;"
+                                        onclick="viewUserProfile('{{ username }}')">
+                                        <i class="fas fa-user"></i> Profile
+                                    </button>
+                                    <button class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;"
+                                        onclick="resetUserAttempts('{{ username }}')">
+                                        <i class="fas fa-redo"></i> Reset
+                                    </button>
+                                    <button class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;"
+                                        onclick="viewUserEvaluations('{{ username }}')">
+                                        <i class="fas fa-chart-bar"></i> Evals
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Recent Evaluations -->
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title">📊 Recent Evaluations</h2>
+                <p class="card-subtitle">Latest assessment results across all users</p>
+            </div>
+
+            <div style="overflow-x: auto;">
+                <table style="width: 100%; border-collapse: collapse;">
+                    <thead>
+                        <tr style="border-bottom: 2px solid var(--glass-border);">
+                            <th
+                                style="padding: 1rem; text-align: left; color: var(--text-secondary); font-weight: 600;">
+                                User</th>
+                            <th
+                                style="padding: 1rem; text-align: left; color: var(--text-secondary); font-weight: 600;">
+                                Date</th>
+                            <th
+                                style="padding: 1rem; text-align: left; color: var(--text-secondary); font-weight: 600;">
+                                Role</th>
+                            <th
+                                style="padding: 1rem; text-align: left; color: var(--text-secondary); font-weight: 600;">
+                                Score</th>
+                            <th
+                                style="padding: 1rem; text-align: left; color: var(--text-secondary); font-weight: 600;">
+                                Percentage</th>
+                            <th
+                                style="padding: 1rem; text-align: left; color: var(--text-secondary); font-weight: 600;">
+                                Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% set all_evals = [] %}
+                        {% for username, evals in history.items() %}
+                        {% for eval in evals %}
+                        {% set _ = all_evals.append({'username': username, 'eval': eval}) %}
+                        {% endfor %}
+                        {% endfor %}
+
+                        {% for item in all_evals|reverse %}
+                        <tr style="border-bottom: 1px solid var(--glass-border); transition: var(--transition-fast);"
+                            onmouseover="this.style.background='var(--bg-card-hover)'"
+                            onmouseout="this.style.background='transparent'">
+                            <td style="padding: 1rem;"><strong>{{ item.username }}</strong></td>
+                            <td style="padding: 1rem;">
+                                {{ item.eval.date.split('T')[0] if 'T' in item.eval.date else item.eval.date[:10] }}
+                            </td>
+                            <td style="padding: 1rem;">{{ item.eval.role }}</td>
+                            <td style="padding: 1rem;">{{ item.eval.score }}/{{ item.eval.max_score }}</td>
+                            <td style="padding: 1rem;">
+                                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                    <div class="progress-bar" style="width: 100px; height: 6px;">
+                                        <div class="progress-fill" style="width: {{ item.eval.percentage }}%;"></div>
+                                    </div>
+                                    <span style="font-weight: 600;">{{ "%.1f"|format(item.eval.percentage) }}%</span>
+                                </div>
+                            </td>
+                            <td style="padding: 1rem;">
+                                {% if item.eval.percentage >= 80 %}
+                                <span class="badge badge-success">✅ Excellent</span>
+                                {% elif item.eval.percentage >= 60 %}
+                                <span class="badge badge-warning">👍 Good</span>
+                                {% else %}
+                                <span class="badge badge-danger">⚠️ Needs Improvement</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Modals Container -->
+<div id="modalContainer"></div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Animate stats on load
+    document.addEventListener('DOMContentLoaded', () => {
+        const statValues = document.querySelectorAll('.stat-value');
+        statValues.forEach((stat, index) => {
+            stat.style.opacity = '0';
+            stat.style.transform = 'scale(0.5)';
+
+            setTimeout(() => {
+                stat.style.transition = 'all 0.5s ease';
+                stat.style.opacity = '1';
+                stat.style.transform = 'scale(1)';
+            }, index * 100);
+        });
+    });
+
+    // View User Profile
+    async function viewUserProfile(username) {
+        try {
+            const response = await fetch(`/api/admin/user/${username}/profile`);
+            const data = await response.json();
+
+            if (data.success) {
+                const profile = data.profile;
+                showModal('User Profile', `
+                    <div style="text-align: left;">
+                        <p><strong>Username:</strong> ${profile.username}</p>
+                        <p><strong>Name:</strong> ${profile.name || 'N/A'}</p>
+                        <p><strong>Email:</strong> ${profile.email || 'N/A'}</p>
+                        <p><strong>Experience:</strong> ${profile.experience || 'N/A'}</p>
+                        <p><strong>Skills:</strong> ${profile.skills.join(', ') || 'None'}</p>
+                        <p><strong>Created:</strong> ${profile.created_at}</p>
+                        <p><strong>Attempts:</strong> ${profile.eval_taken_counts || '0'}</p>
+                    </div>
+                `);
+                
+                // Replace close button with custom buttons
+                const modal = document.querySelector('#modalContainer .card');
+                const buttonDiv = modal.querySelector('div[style*="text-align: right"]');
+                buttonDiv.innerHTML = `
+                    <button class="btn btn-primary" onclick="manageUserRoleAttempts('${username}')" style="margin-right: 0.5rem;">
+                        <i class="fas fa-lock"></i> Manage Attempts
+                    </button>
+                    <button class="btn btn-outline" onclick="closeModal()">Close</button>
+                `;
+            } else {
+                alert('Failed to load profile');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('Error loading profile');
+        }
+    }
+
+    // Reset User Attempts
+    async function resetUserAttempts(username) {
+        if (!confirm(`Reset evaluation attempts for ${username}?`)) return;
+
+        try {
+            const response = await fetch(`/api/admin/user/${username}/reset-attempts`, {
+                method: 'POST'
+            });
+            const data = await response.json();
+
+            if (data.success) {
+                alert(`✅ ${data.message}`);
+                location.reload();
+            } else {
+                alert(`❌ ${data.error}`);
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('Error resetting attempts');
+        }
+    }
+
+    // View User Evaluations
+    async function viewUserEvaluations(username) {
+        try {
+            const response = await fetch(`/api/admin/user/${username}/evaluations`);
+            const data = await response.json();
+
+            if (data.success) {
+                const evals = data.evaluations;
+                let html = '<div style="max-height: 400px; overflow-y: auto;">';
+
+                if (evals.length === 0) {
+                    html += '<p>No evaluations yet</p>';
+                } else {
+                    evals.forEach(eval => {
+                        html += `
+                            <div style="border: 1px solid var(--glass-border); padding: 1rem; margin-bottom: 1rem; border-radius: 8px;">
+                                <p><strong>Role:</strong> ${eval.role}</p>
+                                <p><strong>Score:</strong> ${eval.score}/${eval.max_score} (${eval.percentage.toFixed(1)}%)</p>
+                                <p><strong>Date:</strong> ${eval.date.split('T')[0]}</p>
+                                <p><strong>Time:</strong> ${eval.time_taken || 'N/A'}</p>
+                            </div>
+                        `;
+                    });
+                }
+
+                html += '</div>';
+                showModal(`Evaluations for ${username}`, html);
+            } else {
+                alert('Failed to load evaluations');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('Error loading evaluations');
+        }
+    }
+
+    // Show Modal
+    function showModal(title, content) {
+        const modal = document.createElement('div');
+        modal.style.cssText = `
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+        `;
+
+        modal.innerHTML = `
+            <div class="card" style="max-width: 600px; width: 90%; max-height: 90vh; overflow-y: auto;">
+                <div class="card-header">
+                    <h2 class="card-title">${title}</h2>
+                </div>
+                <div style="padding: 1.5rem;">
+                    ${content}
+                </div>
+                <div style="padding: 1rem; text-align: right; border-top: 1px solid var(--glass-border);">
+                    <button class="btn btn-primary" onclick="closeModal()">Close</button>
+                </div>
+            </div>
+        `;
+
+        document.getElementById('modalContainer').appendChild(modal);
+    }
+
+    // Close Modal
+    function closeModal() {
+        document.getElementById('modalContainer').innerHTML = '';
+    }
+
+    // ============================================
+    // ROLE MANAGEMENT FUNCTIONS
+    // ============================================
+
+    // Show Add Role Modal
+    function showAddRoleModal() {
+        const roleName = document.getElementById('newRoleName').value.trim();
+        if (!roleName) {
+            alert('Please enter a role name');
+            return;
+        }
+
+        let skillsHtml = `
+            <div style="text-align: left;">
+                <label style="display: block; margin-bottom: 0.5rem;">
+                    <strong>Role Name:</strong> ${roleName}
+                </label>
+                <label style="display: block; margin-bottom: 1rem;">
+                    <strong>Skills (one per line):</strong><br>
+                    <textarea id="roleSkillsInput" style="width: 100%; height: 150px; padding: 0.75rem; border: 1px solid var(--glass-border); border-radius: 6px; background: var(--bg-input); color: var(--text-primary); font-family: monospace; margin-top: 0.5rem;" placeholder="Skill 1&#10;Skill 2&#10;Skill 3"></textarea>
+                </label>
+                <label style="display: block; margin-bottom: 1rem;">
+                    <strong>Default Attempts per User:</strong><br>
+                    <input type="number" id="roleDefaultAttemptsInput" value="3" min="0"
+                           style="width: 100%; padding: 0.75rem; border: 1px solid var(--glass-border); border-radius: 6px; background: var(--bg-input); color: var(--text-primary); margin-top: 0.5rem;">
+                </label>
+            </div>
+        `;
+
+        showModal('Add New Role', skillsHtml);
+
+        // Replace close button with Save/Cancel
+        const modal = document.querySelector('#modalContainer .card');
+        const buttonDiv = modal.querySelector('div[style*="text-align: right"]');
+        buttonDiv.innerHTML = `
+            <button class="btn btn-primary" onclick="saveNewRole('${roleName}')" style="margin-right: 0.5rem;">
+                <i class="fas fa-save"></i> Save
+            </button>
+            <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+        `;
+    }
+
+    // Save New Role
+    async function saveNewRole(roleName) {
+        const skillsText = document.getElementById('roleSkillsInput').value.trim();
+        const skills = skillsText.split('\n').map(s => s.trim()).filter(s => s);
+        const defaultAttempts = parseInt(document.getElementById('roleDefaultAttemptsInput').value) || 3;
+
+        if (!skills.length) {
+            alert('Please add at least one skill');
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/admin/roles/add', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    role_name: roleName, 
+                    skills: skills,
+                    default_attempts: defaultAttempts
+                })
+            });
+            const data = await response.json();
+
+            if (data.success) {
+                alert(`✅ Role "${roleName}" added successfully`);
+                document.getElementById('newRoleName').value = '';
+                location.reload();
+            } else {
+                alert(`❌ ${data.error || 'Failed to add role'}`);
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('Error adding role');
+        }
+        closeModal();
+    }
+
+    // Show Edit Role Modal
+    function showEditRoleModal(roleName, skills, defaultAttempts = 3) {
+        let skillsHtml = `
+            <div style="text-align: left;">
+                <label style="display: block; margin-bottom: 0.5rem;">
+                    <strong>Role Name:</strong> ${roleName}
+                </label>
+                <label style="display: block; margin-bottom: 1rem;">
+                    <strong>Skills (one per line):</strong><br>
+                    <textarea id="editRoleSkillsInput" style="width: 100%; height: 150px; padding: 0.75rem; border: 1px solid var(--glass-border); border-radius: 6px; background: var(--bg-input); color: var(--text-primary); font-family: monospace; margin-top: 0.5rem;">${skills.join('\n')}</textarea>
+                </label>
+                <label style="display: block; margin-bottom: 1rem;">
+                    <strong>Default Attempts per User:</strong><br>
+                    <input type="number" id="editRoleDefaultAttemptsInput" value="${defaultAttempts}" min="0"
+                           style="width: 100%; padding: 0.75rem; border: 1px solid var(--glass-border); border-radius: 6px; background: var(--bg-input); color: var(--text-primary); margin-top: 0.5rem;">
+                </label>
+            </div>
+        `;
+
+        showModal(`Edit Role: ${roleName}`, skillsHtml);
+
+        // Replace close button with Update/Cancel
+        const modal = document.querySelector('#modalContainer .card');
+        const buttonDiv = modal.querySelector('div[style*="text-align: right"]');
+        buttonDiv.innerHTML = `
+            <button class="btn btn-primary" onclick="updateRole('${roleName}')" style="margin-right: 0.5rem;">
+                <i class="fas fa-save"></i> Update
+            </button>
+            <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+        `;
+    }
+
+    // Update Role
+    async function updateRole(roleName) {
+        const skillsText = document.getElementById('editRoleSkillsInput').value.trim();
+        const skills = skillsText.split('\n').map(s => s.trim()).filter(s => s);
+        const defaultAttempts = parseInt(document.getElementById('editRoleDefaultAttemptsInput').value) || 3;
+
+        if (!skills.length) {
+            alert('Please add at least one skill');
+            return;
+        }
+
+        try {
+            const response = await fetch(`/api/admin/roles/${encodeURIComponent(roleName)}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    skills: skills,
+                    default_attempts: defaultAttempts
+                })
+            });
+            const data = await response.json();
+
+            if (data.success) {
+                alert(`✅ Role "${roleName}" updated successfully`);
+                location.reload();
+            } else {
+                alert(`❌ ${data.error || 'Failed to update role'}`);
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('Error updating role');
+        }
+        closeModal();
+    }
+
+    // Delete Role
+    async function deleteRole(roleName) {
+        if (!confirm(`Are you sure you want to delete the role "${roleName}"?\n\nThis action cannot be undone.`)) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`/api/admin/roles/${encodeURIComponent(roleName)}`, {
+                method: 'DELETE'
+            });
+            const data = await response.json();
+
+            if (data.success) {
+                alert(`✅ Role "${roleName}" deleted successfully`);
+                location.reload();
+            } else {
+                alert(`❌ ${data.error || 'Failed to delete role'}`);
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('Error deleting role');
+        }
+    }
+
+    // ============================================
+    // USER ROLE ATTEMPTS MANAGEMENT
+    // ============================================
+
+    // Manage User Role Attempts
+    async function manageUserRoleAttempts(username) {
+        try {
+            const response = await fetch(`/api/admin/user/${username}/role-attempts`);
+            const data = await response.json();
+
+            if (data.success) {
+                const attempts = data.attempts;
+                let html = `
+                    <div style="text-align: left; max-height: 500px; overflow-y: auto;">
+                        <p style="margin-bottom: 1rem; color: var(--text-secondary);">
+                            <strong>Set evaluation attempt limits for each role:</strong>
+                        </p>
+                        <table style="width: 100%; border-collapse: collapse;">
+                            <thead>
+                                <tr style="border-bottom: 2px solid var(--glass-border);">
+                                    <th style="padding: 0.75rem; text-align: left;">Role</th>
+                                    <th style="padding: 0.75rem; text-align: center;">Default</th>
+                                    <th style="padding: 0.75rem; text-align: center;">Custom</th>
+                                    <th style="padding: 0.75rem; text-align: center;">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                `;
+                
+                for (const [role, info] of Object.entries(attempts)) {
+                    html += `
+                        <tr style="border-bottom: 1px solid var(--glass-border); padding: 0.5rem;">
+                            <td style="padding: 0.75rem;"><strong>${role}</strong></td>
+                            <td style="padding: 0.75rem; text-align: center;">${info.default_attempts}</td>
+                            <td style="padding: 0.75rem; text-align: center;">
+                                <input type="number" id="attempts_${role}" value="${info.user_attempts}" 
+                                       style="width: 60px; padding: 0.5rem; border: 1px solid var(--glass-border); border-radius: 4px; background: var(--bg-input); color: var(--text-primary);">
+                            </td>
+                            <td style="padding: 0.75rem; text-align: center;">
+                                <button class="btn btn-outline" style="padding: 0.4rem 0.6rem; font-size: 0.8rem;" 
+                                        onclick="setRoleAttempts('${username}', '${role}')">
+                                    <i class="fas fa-save"></i> Set
+                                </button>
+                                ${info.is_custom ? `
+                                    <button class="btn btn-outline" style="padding: 0.4rem 0.6rem; font-size: 0.8rem;" 
+                                            onclick="resetRoleAttempts('${username}', '${role}')">
+                                        <i class="fas fa-undo"></i> Reset
+                                    </button>
+                                ` : ''}
+                            </td>
+                        </tr>
+                    `;
+                }
+                
+                html += `
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+                
+                showModal(`Manage Evaluation Attempts - ${username}`, html);
+                
+                // Replace button with close only
+                const modal = document.querySelector('#modalContainer .card');
+                const buttonDiv = modal.querySelector('div[style*="text-align: right"]');
+                buttonDiv.innerHTML = `
+                    <button class="btn btn-outline" onclick="closeModal()">Close</button>
+                `;
+            } else {
+                alert('Failed to load role attempts');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('Error loading role attempts');
+        }
+    }
+
+    // Set Role Attempts for User
+    async function setRoleAttempts(username, role) {
+        const attemptsInput = document.getElementById(`attempts_${role}`);
+        const attempts = parseInt(attemptsInput.value);
+
+        if (isNaN(attempts) || attempts < 0) {
+            alert('Please enter a valid number >= 0');
+            return;
+        }
+
+        try {
+            const response = await fetch(`/api/admin/user/${username}/role-attempts/${encodeURIComponent(role)}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ attempts: attempts })
+            });
+            const data = await response.json();
+
+            if (data.success) {
+                alert(`✅ ${data.message}`);
+            } else {
+                alert(`❌ ${data.error || 'Failed to set attempts'}`);
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('Error setting attempts');
+        }
+    }
+
+    // Reset Role Attempts for User
+    async function resetRoleAttempts(username, role) {
+        if (!confirm(`Reset ${role} attempts for ${username} to default?`)) return;
+
+        try {
+            const response = await fetch(`/api/admin/user/${username}/role-attempts/${encodeURIComponent(role)}`, {
+                method: 'DELETE'
+            });
+            const data = await response.json();
+
+            if (data.success) {
+                alert(`✅ ${data.message}`);
+                // Refresh the modal
+                closeModal();
+                manageUserRoleAttempts(username);
+            } else {
+                alert(`❌ ${data.error || 'Failed to reset attempts'}`);
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('Error resetting attempts');
+        }
+    }
+</script>
+{% endblock %}
